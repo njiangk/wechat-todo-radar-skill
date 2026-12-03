@@ -22,6 +22,7 @@ flowchart LR
 │   ├── SKILL.md                       # Skill 主入口（巡检 / 排障 / 升级流程）
 │   └── references/
 │       ├── architecture.md            # 数据流与隔离安全边界
+│       ├── wechat-key-extraction.md   # macOS 微信 SQLCipher 密钥获取与验证
 │       ├── troubleshooting.md         # 9 大实战踩坑与优化实录
 │       └── deployment-templates.md    # LaunchAgent 与配置脱敏模板
 └── template/                          # 脱敏后的完整可运行参考代码与 86 项测试

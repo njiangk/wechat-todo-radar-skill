@@ -4,8 +4,9 @@ description: >-
   Runbook, architecture guide, and troubleshooting reference for maintaining,
   auditing, optimizing, and upgrading the macOS WeChat Todo Radar system
   (read-only SQLCipher intake + isolated Hermes Agent + local review UI +
-  Todoist + Weixin gateway). Use when the user asks to inspect, debug,
-  optimize, deploy, or upgrade the WeChat todo radar or its Hermes runtime.
+  Todoist + Weixin gateway), including macOS WeChat SQLCipher key extraction.
+  Use when the user asks to inspect, debug, optimize, deploy, extract WeChat
+  DB keys, or upgrade the WeChat todo radar or its Hermes runtime.
 ---
 
 # WeChat Todo Radar (微信待办雷达)
@@ -56,5 +57,6 @@ macOS 本地只读微信待办雷达的运维、排障、性能优化与 Hermes 
 ## 深入参考文档
 
 - 系统架构与安全边界：[references/architecture.md](./references/architecture.md)
+- macOS 微信本地数据库密钥获取与验证：[references/wechat-key-extraction.md](./references/wechat-key-extraction.md)
 - 完整踩坑与优化实录（9 大典型问题与解法）：[references/troubleshooting.md](./references/troubleshooting.md)
 - LaunchAgent 与配置文件脱敏模板：[references/deployment-templates.md](./references/deployment-templates.md)
