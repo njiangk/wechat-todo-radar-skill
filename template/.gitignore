@@ -1,0 +1,33 @@
+# 白名单：默认忽略一切，只放行下面列出的代码文件。
+# 这个目录里有密钥、聊天记录、合同发票文字，新文件默认不会进 git。
+*
+!.gitignore
+!README.md
+!watcher.py
+!review.py
+!review.html
+!fileread.py
+!replay.py
+!pdftext.swift
+!keywords.example.txt
+!dbsource.py
+!dbcipher.py
+!dbsnapshot.py
+!test_dbsnapshot.py
+!hermes_backend.py
+!hermes_worker.py
+!test_dbsource.py
+!weixin_setup.py
+!weixin_gateway.py
+!weixin_commands.py
+!weixin_outbox.py
+!test_weixin.py
+!hermes_maintenance.py
+!test_hermes_maintenance.py
+!test_hermes_worker.py
+!test_watcher.py
+!review_policy.py
+!feedback_replay.py
+!test_review.py
+!test_feedback.py
+!auto_audit.py

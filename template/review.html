@@ -1,0 +1,1212 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>微信待办审核</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --surface-2: #f1f3f5;
+        --fg: #181c20;
+        --muted: #66707a;
+        --line: #e4e7ec;
+        --accent: #0f766e;
+        --accent-soft: #e6f4f1;
+        --warn: #b45309;
+        --warn-soft: #fef3c7;
+        --error: #b91c1c;
+        --error-soft: #fee2e2;
+        --button-fg: #ffffff;
+        --shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.04);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1214;
+          --surface: #171b1e;
+          --surface-2: #1f2428;
+          --fg: #edf0f2;
+          --muted: #939da7;
+          --line: #2a3036;
+          --accent: #4fd1c5;
+          --accent-soft: rgba(79, 209, 197, 0.14);
+          --warn: #fbbf24;
+          --warn-soft: rgba(251, 191, 36, 0.14);
+          --error: #f87171;
+          --error-soft: rgba(248, 113, 113, 0.14);
+          --button-fg: #0b1918;
+          --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font: 14px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button, input, select { font: inherit; }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      button {
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--fg);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 13px;
+        transition: background 0.15s, border-color 0.15s, transform 0.05s;
+      }
+      button:hover { background: var(--surface-2); }
+      button:active { transform: translateY(0.5px); }
+      button:disabled { opacity: 0.5; cursor: wait; }
+      .primary {
+        background: var(--accent);
+        color: var(--button-fg);
+        border-color: var(--accent);
+        font-weight: 550;
+      }
+      .primary:hover { background: var(--accent); filter: brightness(1.07); }
+      .ghost { border-color: transparent; background: transparent; color: var(--muted); }
+      .ghost:hover { background: var(--surface-2); color: var(--fg); }
+
+      /* Sticky header */
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 15;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .topbar-inner {
+        max-width: 1200px;
+        margin: auto;
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .brand h1 {
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.3px;
+        margin: 0;
+      }
+      .conn-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 10px;
+      }
+      .conn-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .conn-badge.err .conn-dot { background: var(--error); }
+      .top-stats {
+        display: flex;
+        gap: 14px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .top-stats strong { color: var(--fg); font-weight: 600; margin-right: 3px; }
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .top-actions button, .top-actions a.btn-link {
+        font-size: 12px;
+        padding: 5px 10px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--fg);
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .top-actions a.btn-link:hover { background: var(--surface-2); text-decoration: none; }
+      .top-actions button.active-toggle {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .shell {
+        max-width: 1200px;
+        margin: auto;
+        padding: 20px 24px 80px;
+      }
+
+      /* Health banner */
+      .health-banner {
+        margin-bottom: 16px;
+        padding: 11px 16px;
+        border-radius: 10px;
+        border: 1px solid color-mix(in srgb, var(--error) 35%, var(--line));
+        background: var(--error-soft);
+        font-size: 12.5px;
+      }
+      .health-banner strong { color: var(--error); }
+      .health-banner ul { margin: 5px 0 0; padding-left: 18px; }
+      .health-banner[hidden], .drawer[hidden], .batch-bar[hidden], .toast[hidden], .new-update[hidden] { display: none; }
+
+      /* Collapsible drawers (Settings & Feedback) */
+      .drawer {
+        margin-bottom: 16px;
+        padding: 16px 20px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+      .drawer h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+      .settings-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+      }
+      .setting-item {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--surface-2);
+      }
+      .setting-item strong { display: block; font-size: 13px; font-weight: 600; }
+      .setting-item span { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+      .switch {
+        position: relative;
+        flex-shrink: 0;
+        width: 38px;
+        height: 22px;
+        margin-top: 2px;
+      }
+      .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+      .slider {
+        position: absolute;
+        inset: 0;
+        background: var(--line);
+        border-radius: 999px;
+        transition: 0.2s;
+        cursor: pointer;
+      }
+      .slider::before {
+        content: "";
+        position: absolute;
+        width: 16px;
+        height: 16px;
+        left: 3px;
+        top: 3px;
+        border-radius: 50%;
+        background: #fff;
+        transition: 0.2s;
+      }
+      .switch input:checked + .slider { background: var(--accent); }
+      .switch input:checked + .slider::before { transform: translateX(16px); }
+
+      /* Feedback metrics */
+      .feedback-metrics { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+      .feedback-metric strong { display: block; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+      .feedback-metric span, .feedback-note, .drawer details { font-size: 11.5px; color: var(--muted); }
+      .feedback-note { margin: 10px 0 0; }
+      .drawer details { margin-top: 10px; }
+      .breakdown-scroll { overflow-x: auto; }
+      .breakdown-table { width: 100%; border-collapse: collapse; text-align: left; margin-top: 8px; font-size: 12px; }
+      .breakdown-table th, .breakdown-table td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--line); }
+
+      /* Segmented Tabs + Toolbar */
+      .nav-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .tabs {
+        display: inline-flex;
+        gap: 4px;
+        padding: 4px;
+        background: var(--surface-2);
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .tab {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        padding: 6px 12px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .tab:hover { color: var(--fg); background: transparent; }
+      .tab.active {
+        background: var(--surface);
+        color: var(--fg);
+        box-shadow: var(--shadow);
+        font-weight: 600;
+      }
+      .number {
+        margin-left: 5px;
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .tab.active .number { color: var(--accent); }
+
+      .search-box {
+        position: relative;
+        min-width: 220px;
+        flex: 0 1 280px;
+      }
+      .search-box input {
+        width: 100%;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12.5px;
+        color: var(--fg);
+      }
+      .search-box input:focus { border-color: var(--accent); outline: none; }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .filter-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+      .chip {
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--muted);
+      }
+      .chip.active {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 550;
+      }
+      .batch-bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .batch-bar button {
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 999px;
+      }
+
+      /* Cards */
+      .card {
+        margin: 12px 0;
+        border: 1px solid var(--line);
+        border-left: 3.5px solid var(--accent);
+        background: var(--surface);
+        border-radius: 12px;
+        padding: 18px 20px;
+        box-shadow: var(--shadow);
+        scroll-margin: 76px;
+        transition: border-color 0.15s, box-shadow 0.15s;
+      }
+      .card.p1 { border-left-color: var(--error); }
+      .card.overdue { border-left-color: var(--warn); }
+      .card.settled { border-left-color: var(--muted); }
+      .card.focused { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), var(--shadow); }
+      .meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+      .source { color: var(--fg); font-weight: 600; }
+      .pill {
+        font-size: 11px;
+        border-radius: 6px;
+        padding: 2px 7px;
+        background: var(--surface-2);
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .pill.p4 { background: var(--error-soft); color: var(--error); }
+      .pill.warn { background: var(--warn-soft); color: var(--warn); }
+      .pill.ok { background: var(--accent-soft); color: var(--accent); }
+      .status { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+      .card-body {
+        display: grid;
+        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .task-pane, .source-pane { min-width: 0; }
+      .source-pane {
+        background: var(--surface-2);
+        border-radius: 10px;
+        padding: 13px 15px;
+      }
+      .title {
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.55;
+        margin: 0 0 4px;
+        overflow-wrap: anywhere;
+      }
+      .title[contenteditable="true"] {
+        padding: 4px 6px;
+        margin: -4px -6px 4px;
+        border-radius: 6px;
+        cursor: text;
+      }
+      .title[contenteditable="true"]:hover,
+      .title[contenteditable="true"]:focus { background: var(--surface-2); }
+      .hint-sub { font-size: 11px; color: var(--muted); margin: 0 0 12px; }
+      .evidence { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+      .evidence b { display: block; font-size: 11px; color: var(--muted); font-weight: 500; margin-bottom: 4px; }
+      .context { color: var(--muted); font-size: 12px; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .context b { font-size: 11px; font-weight: 500; }
+      .reason { color: var(--muted); font-size: 11.5px; margin: 10px 0 0; }
+
+      .fields {
+        display: grid;
+        grid-template-columns: minmax(180px, 1.6fr) minmax(82px, 0.75fr) minmax(100px, 1fr);
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .field label { display: block; color: var(--muted); font-size: 11px; }
+      .field input, .field select {
+        width: 100%;
+        min-height: 32px;
+        background: var(--surface-2);
+        color: var(--fg);
+        border: 1px solid transparent;
+        border-radius: 7px;
+        padding: 4px 8px;
+        font-size: 12.5px;
+        margin-top: 4px;
+      }
+      .field input:hover, .field select:hover { border-color: var(--line); }
+      .date-group { display: flex; gap: 4px; margin-top: 4px; }
+      .date-group input { margin-top: 0; }
+      .date-group input[type="date"] { flex: 1; min-width: 110px; }
+      .time-input { width: 82px; flex: 0 0 82px; }
+      .quick { display: flex; gap: 8px; margin-top: 5px; }
+      .quick button { padding: 0; border: 0; background: none; font-size: 11px; color: var(--muted); }
+      .quick button:hover { color: var(--accent); background: none; }
+
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 14px;
+      }
+      .ignore-pop {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        padding: 4px 6px;
+        border-radius: 8px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+      }
+      .ignore-pop button {
+        font-size: 11.5px;
+        padding: 3px 8px;
+        border-radius: 6px;
+        border-color: transparent;
+        background: var(--surface);
+      }
+      .ignore-pop button:hover { border-color: var(--accent); color: var(--accent); }
+      .error { font-size: 12px; color: var(--error); margin: 8px 0 0; }
+      .digest-explanation, .ignore-feedback { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+      .digest-note { font-size: 12.5px; color: var(--muted); margin: 0 0 14px; }
+      .digest-group {
+        margin: 12px 0;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 12px;
+        padding: 12px 16px;
+      }
+      .digest-group > summary { font-size: 13.5px; font-weight: 600; cursor: pointer; }
+      .weak .card-body { grid-template-columns: 1fr; }
+      .weak .source-pane { display: none; }
+      .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+      .empty .mark { color: var(--accent); font-size: 26px; margin-bottom: 8px; }
+      .empty h2 { color: var(--fg); font-size: 16px; margin: 0 0 6px; }
+      .empty p { font-size: 12.5px; margin: 0; }
+      .notice { font-size: 12px; color: var(--muted); margin: 8px 0; }
+      .notice:empty { display: none; }
+      .new-update { background: var(--accent-soft); color: var(--accent); border-radius: 8px; padding: 8px 12px; font-size: 12px; margin-bottom: 12px; }
+      .footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 28px;
+        padding-top: 14px;
+        border-top: 1px solid var(--line);
+      }
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+        border-radius: 10px;
+        padding: 10px 16px;
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        max-width: 90vw;
+        z-index: 30;
+        font-size: 12.5px;
+      }
+      @media (max-width: 900px) {
+        .card-body { grid-template-columns: 1fr; gap: 14px; }
+        .fields { grid-template-columns: 1fr 1fr; }
+        .field:first-child { grid-column: 1 / -1; }
+      }
+      @media (max-width: 640px) {
+        .topbar-inner, .shell { padding-left: 14px; padding-right: 14px; }
+        .card { padding: 14px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <h1>微信待办</h1>
+          <span id="connection" class="conn-badge" role="status"><span class="conn-dot"></span><span id="conn-text">正在连接…</span></span>
+          <div class="top-stats">
+            <span><strong id="pending-count">0</strong>待审核</span>
+            <span><strong id="weak-count">0</strong>可能相关</span>
+            <span><strong id="sent-count">0</strong>已添加</span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button id="ai-audit-btn" class="primary">✨ AI 自动审核</button>
+          <button id="toggle-settings">自动审核</button>
+          <button id="toggle-feedback">反馈统计</button>
+          <button id="notify">通知</button>
+          <button id="refresh">刷新</button>
+          <a class="btn-link" href="/history" target="_blank" rel="noopener">消息记录 ↗</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="shell">
+      <section id="health-banner" class="health-banner" role="alert" hidden></section>
+
+      <section id="settings-drawer" class="drawer" hidden aria-label="自动审核与去重设置">
+        <h2>自动审核与去重设置</h2>
+        <div class="settings-grid">
+          <label class="setting-item">
+            <div>
+              <strong>结合 Todoist 自动去重</strong>
+              <span>AI 分析时自动比对 Todoist 未完成任务与审核队列，重复项直接归入「已忽略」。</span>
+            </div>
+            <span class="switch"><input id="set-dedup" type="checkbox" /><span class="slider"></span></span>
+          </label>
+          <label class="setting-item">
+            <div>
+              <strong>自动清理过期候选（超 1 天）</strong>
+              <span>截止日期已过超过 1 天的待审核事项自动标为「已经处理」，仍可在已忽略恢复。</span>
+            </div>
+            <span class="switch"><input id="set-expire" type="checkbox" /><span class="slider"></span></span>
+          </label>
+          <label class="setting-item">
+            <div>
+              <strong>AI 主审模式（自动通过明确待办、过滤重复与噪音）</strong>
+              <span>开启后，新待办和「✨ AI 自动审核」都会由 AI 直接将明确待办发往 Todoist、自动忽略过期/重复/无关项，仅留极少数拿不准的给你审。</span>
+            </div>
+            <span class="switch"><input id="set-auto-approve" type="checkbox" /><span class="slider"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <section id="feedback" class="drawer" hidden aria-label="近 7 天审核反馈">
+        <h2>近 7 天审核反馈</h2>
+        <div class="feedback-metrics">
+          <div class="feedback-metric"><strong id="metric-accepted">—</strong><span>人工采纳</span></div>
+          <div class="feedback-metric"><strong id="metric-ignored">—</strong><span>人工忽略</span></div>
+          <div class="feedback-metric"><strong id="metric-adoption">—</strong><span>人工采纳率</span></div>
+          <div class="feedback-metric"><strong id="metric-auto-accepted">—</strong><span>AI 自动通过</span></div>
+          <div class="feedback-metric"><strong id="metric-auto-ignored">—</strong><span>自动忽略</span></div>
+          <div class="feedback-metric"><strong id="metric-promoted">—</strong><span>漏报线索</span></div>
+          <div class="feedback-metric"><strong id="metric-active">—</strong><span>当前待审核</span></div>
+          <div class="feedback-metric"><strong id="metric-digest">—</strong><span>当前摘要</span></div>
+          <div class="feedback-metric"><strong id="metric-ai-failures">—</strong><span>AI 分析失败事件</span></div>
+        </div>
+        <p id="metrics-status" class="feedback-note" role="status">正在加载审核反馈…</p>
+        <p class="feedback-note">采纳率 = 人工采纳 ÷（人工采纳 + 已记录原因的忽略）。</p>
+        <details id="metrics-details" hidden>
+          <summary>查看每日、会话与忽略原因明细</summary>
+          <div id="metrics-breakdown"></div>
+        </details>
+      </section>
+
+      <div class="nav-row">
+        <nav class="tabs" aria-label="事项状态">
+          <button class="tab active" data-tab="pending">待审核<span class="number"></span></button>
+          <button class="tab" data-tab="digest">摘要<span class="number"></span></button>
+          <button class="tab" data-tab="weak">可能相关<span class="number"></span></button>
+          <button class="tab" data-tab="approved">正在发送<span class="number"></span></button>
+          <button class="tab" data-tab="sent">已添加<span class="number"></span></button>
+          <button class="tab" data-tab="expired">已过期<span class="number"></span></button>
+          <button class="tab" data-tab="ignored">已忽略<span class="number"></span></button>
+        </nav>
+        <div class="search-box">
+          <input id="search-input" type="search" placeholder="搜索标题、群聊或发送人…" aria-label="搜索事项" />
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div id="filter-chips" class="filter-chips">
+          <button class="chip active" data-filter="all">全部</button>
+          <button class="chip" data-filter="p1">紧急 P1</button>
+          <button class="chip" data-filter="overdue">已过期</button>
+          <button class="chip" data-filter="settled">已了结</button>
+        </div>
+        <div id="batch-bar" class="batch-bar" hidden></div>
+      </div>
+
+      <div id="updates" class="new-update" hidden>清单有更新，编辑内容已保留。离开编辑框后自动更新。</div>
+      <div id="project-note" class="notice"></div>
+      <main id="main"></main>
+
+      <footer class="footer">
+        <span>每 10 秒检查新事项 · 草稿保存在当前标签页</span>
+        <span>快捷键：↑↓ 切换 · E 编辑 · Enter 添加 · X 忽略</span>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script>
+      "use strict";
+      const TOKEN = "__CSRF__";
+      const IGNORE_REASONS = {
+        not_mine: "不是我的事",
+        done: "已经处理",
+        duplicate: "重复事项",
+        unclear: "信息不清楚",
+        other: "其他",
+      };
+      const openDigestChats = new Set();
+      let tasks = [], weak = [], projects = [], tab = "pending", filterMode = "all", searchQuery = "";
+      let focusId = null, readyOnce = false, lastVisible = [], busy = new Set(), timer = null;
+      let openIgnoreFor = null;
+      let drafts = {};
+      try { drafts = JSON.parse(sessionStorage.getItem("radar-review-drafts") || "{}"); } catch (e) {}
+      const $ = (s) => document.querySelector(s);
+      function el(tag, text, cls) {
+        const e = document.createElement(tag);
+        if (text !== undefined) e.textContent = text;
+        if (cls) e.className = cls;
+        return e;
+      }
+      function save() {
+        try { sessionStorage.setItem("radar-review-drafts", JSON.stringify(drafts)); } catch (e) {}
+      }
+      function localDay(d) {
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      }
+      function deadline(s) {
+        if (!s) return "不设截止";
+        const date = s.slice(0, 10), today = new Date(), tomorrow = new Date();
+        tomorrow.setDate(today.getDate() + 1);
+        return (date === localDay(today) ? "今天" : date === localDay(tomorrow) ? "明天" : date.slice(5).replace("-", "/")) +
+          (s.includes("T") ? " " + s.slice(11, 16) : " · 全天");
+      }
+      function source(r) {
+        return ((r.chat || "").endsWith("@chatroom") ? "群聊" : "私聊") + " · " + (r.title || "未知会话");
+      }
+      function toast(text, action, label) {
+        clearTimeout(timer);
+        const box = $("#toast");
+        box.replaceChildren(el("span", text));
+        box.hidden = false;
+        if (action) {
+          const b = el("button", label || "撤销");
+          b.onclick = action;
+          box.append(b);
+        }
+        timer = setTimeout(() => (box.hidden = true), action ? 8000 : 4500);
+      }
+      async function request(path, body) {
+        const r = await fetch(path, body ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Review-Token": TOKEN },
+          body: JSON.stringify(body),
+        } : {});
+        const data = await r.json();
+        if (!r.ok) throw Error(data.error || "请求失败");
+        return data;
+      }
+      function editing() {
+        return !!document.activeElement?.closest('[contenteditable="true"],input,select');
+      }
+      function isExpiredArchive(t) {
+        if (t.status !== "ignored") return false;
+        const h = t.hint || "";
+        if (h.includes("过期") || h.includes("过时") || h.includes("超过7天") || h.includes("已了结")) return true;
+        try { return !!JSON.parse(t.record || "{}").expired_archive; } catch (e) { return false; }
+      }
+      function counts() {
+        const n = {
+          pending: tasks.filter((t) => ["pending", "error"].includes(t.status) && !t.digest_reason).length,
+          digest: tasks.filter((t) => t.status === "pending" && t.digest_reason).length,
+          weak: weak.length,
+          approved: tasks.filter((t) => t.status === "approved").length,
+          sent: tasks.filter((t) => t.status === "sent").length,
+          expired: tasks.filter((t) => isExpiredArchive(t)).length,
+          ignored: tasks.filter((t) => t.status === "ignored" && !isExpiredArchive(t)).length,
+        };
+        $("#pending-count").textContent = n.pending;
+        $("#weak-count").textContent = n.weak;
+        $("#sent-count").textContent = n.sent;
+        document.title = (n.pending ? "(" + n.pending + ") " : "") + "微信待办审核";
+        document.querySelectorAll("[data-tab]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.tab === tab);
+          b.querySelector(".number").textContent = n[b.dataset.tab] || "";
+        });
+        return n;
+      }
+      async function load() {
+        void loadMetrics();
+        void loadHealth();
+        try {
+          const [next, possible] = await Promise.all([request("/api/tasks"), request("/api/weak")]);
+          const oldIds = new Set(tasks.map((t) => t.id));
+          const added = next.filter((t) => !oldIds.has(t.id) && ["pending", "error"].includes(t.status) && !t.digest_reason);
+          tasks = next;
+          weak = possible;
+          counts();
+          if (readyOnce && added.length && document.hidden && "Notification" in window && Notification.permission === "granted") {
+            const notification = new Notification("微信待办审核", { body: added.length + " 条新事项等待确认", tag: "radar-review" });
+            notification.onclick = () => { window.focus(); switchTab("pending"); notification.close(); };
+          }
+          readyOnce = true;
+          $("#connection").classList.remove("err");
+          $("#conn-text").textContent = "已连接 · " + new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+          if (editing() || busy.size) $("#updates").hidden = false;
+          else { render(); $("#updates").hidden = true; }
+        } catch (e) {
+          $("#connection").classList.add("err");
+          $("#conn-text").textContent = "连接中断";
+          toast("审核服务暂不可用，请检查雷达是否运行");
+        }
+      }
+      function applySettingsUI(s) {
+        if (!s) return;
+        $("#set-dedup").checked = !!s.auto_ignore_duplicates;
+        $("#set-expire").checked = Number(s.auto_ignore_expired_days || 0) > 0;
+        $("#set-auto-approve").checked = !!s.auto_approve_high_confidence;
+      }
+      async function saveSetting(patch) {
+        try {
+          const res = await request("/api/settings", patch);
+          applySettingsUI(res.settings);
+          toast("自动审核设置已保存");
+        } catch (e) {
+          toast(e.message);
+        }
+      }
+      let auditRunning = false;
+      async function loadHealth() {
+        try {
+          const h = await request("/api/health");
+          applySettingsUI(h.settings);
+          const aud = h.ai_audit || {};
+          const btn = $("#ai-audit-btn");
+          if (aud.running) {
+            auditRunning = true;
+            btn.disabled = true;
+            btn.textContent = "AI 审核中…";
+          } else {
+            btn.disabled = false;
+            btn.textContent = "✨ AI 自动审核";
+            if (auditRunning) {
+              auditRunning = false;
+              if (aud.last_error) toast("AI 自动审核失败：" + aud.last_error);
+              else if (aud.last_result) {
+                const r = aud.last_result;
+                toast("AI 审核完成：通过 " + r.applied_approve + " 条，忽略 " + r.applied_ignore + " 条，余 " + r.after_active_pending + " 条待人工确认");
+              }
+            }
+          }
+          const issues = [];
+          const c = h.collector || {};
+          if (c.source_error || c.fail_since) {
+            issues.push("微信采集异常（" + (c.source_error || "读取失败") + (c.fail_since ? "，起点 " + c.fail_since : "") + "），最后成功：" + (c.last_ok || "未知"));
+          } else if (c.last_poll && Date.now() / 1000 - Number(c.last_poll) > 300) {
+            issues.push("微信采集轮询已超过 5 分钟未更新，请检查采集进程。");
+          }
+          if (c.ai_fail_since) issues.push("AI 分析从 " + c.ai_fail_since + " 起连续失败，当前为关键词规则兜底。");
+          const wx = h.weixin || {};
+          if (wx.present) {
+            if (!wx.connected) issues.push("微信机器人网关未连接。");
+            else if (wx.waiting_for_first_message) issues.push("微信机器人等待激活会话：请在微信里给机器人发一条“你好”以恢复主动汇报。");
+            if (wx.outbox_uncertain > 0) issues.push("有 " + wx.outbox_uncertain + " 条微信汇报送达状态不确定。");
+          }
+          const hm = h.hermes || {};
+          if (hm.update_available && hm.latest) {
+            issues.push("Hermes 有新稳定版 " + hm.latest + "（当前 " + (hm.installed || "未知") + "），可用 hermes_maintenance.py --upgrade 升级。");
+          }
+          const banner = $("#health-banner");
+          if (!issues.length) { banner.hidden = true; banner.replaceChildren(); return; }
+          const list = el("ul");
+          issues.forEach((msg) => list.append(el("li", msg)));
+          banner.replaceChildren(el("strong", "运行状态提醒"), list);
+          banner.hidden = false;
+        } catch (e) {}
+      }
+      async function loadMetrics() {
+        try {
+          const data = await request("/api/metrics");
+          const values = {
+            accepted: data.accepted, ignored: data.ignored,
+            adoption: data.adoption_rate == null ? "—" : (data.adoption_rate * 100).toLocaleString("zh-CN", { maximumFractionDigits: 1 }) + "%",
+            "auto-accepted": data.auto_accepted ?? 0, "auto-ignored": data.auto_ignored ?? 0,
+            promoted: data.promoted, active: data.active_pending, digest: data.digest_pending, "ai-failures": data.ai_failure_events,
+          };
+          Object.entries(values).forEach(([k, v]) => { $("#metric-" + k).textContent = v ?? "—"; });
+          $("#metrics-status").textContent = "近 7 天人工反馈 · 当前待审核和摘要为实时存量";
+          const breakdown = $("#metrics-breakdown");
+          breakdown.replaceChildren();
+          function table(caption, headers, rows) {
+            const wrap = el("div", undefined, "breakdown-scroll");
+            const tb = el("table", undefined, "breakdown-table");
+            tb.append(el("caption", caption));
+            const head = el("thead"), tr = el("tr"), body = el("tbody");
+            headers.forEach((l) => { const th = el("th", l); th.scope = "col"; tr.append(th); });
+            head.append(tr);
+            rows.forEach((r) => { const row = el("tr"); r.forEach((v) => row.append(el("td", v ?? "—"))); body.append(row); });
+            tb.append(head, body); wrap.append(tb); breakdown.append(wrap);
+          }
+          table("每日反馈", ["日期", "采纳", "忽略", "漏报线索"], (data.daily || []).map((d) => [d.date, d.accepted, d.ignored, d.promoted]));
+          table("会话反馈", ["会话", "采纳", "忽略", "噪声忽略", "审核数"], (data.sources || []).map((c) => [c.title || c.chat || "未知", c.accepted, c.ignored, c.noise_ignored, c.decisions]));
+          table("忽略原因", ["原因", "次数"], Object.entries(IGNORE_REASONS).map(([code, l]) => [l, data.ignore_reasons?.[code] || 0]));
+          $("#metrics-details").hidden = false;
+        } catch (e) {}
+      }
+      async function loadProjects() {
+        try {
+          const data = await request("/api/projects");
+          projects = data.projects || [];
+          const note = $("#project-note");
+          note.replaceChildren();
+          if (data.error) {
+            note.append(el("span", data.error + " "));
+            const b = el("button", "重试加载项目"); b.onclick = loadProjects; note.append(b);
+          }
+          if (!editing() && !busy.size) render();
+        } catch (e) {}
+      }
+      function draft(t) {
+        if (!drafts[t.id]) drafts[t.id] = { title: t.title, due: t.due ? t.due.slice(0, 16) : "", priority: t.priority, project_id: t.project_id || "" };
+        const d = drafts[t.id];
+        if (projects.length && !d.projectDefaultSet) {
+          if (!d.project_id && !t.project_id) {
+            d.project_id = projects.find((p) => p.inbox || p.name === "Inbox" || p.name === "收件箱")?.id || "";
+          }
+          d.projectDefaultSet = true;
+          save();
+        }
+        return d;
+      }
+      function field(label, control) {
+        const wrap = el("div", undefined, "field");
+        const l = el("label", label);
+        l.append(control);
+        wrap.append(l);
+        return wrap;
+      }
+      function switchTab(value) {
+        tab = value;
+        focusId = null;
+        openIgnoreFor = null;
+        render();
+        counts();
+      }
+      function matchesFilter(t, isWeak, today) {
+        if (searchQuery) {
+          const hay = (t.title || "") + " " + (t.record || "") + " " + (t.body || "");
+          if (!hay.toLowerCase().includes(searchQuery)) return false;
+        }
+        if (isWeak || filterMode === "all") return true;
+        if (filterMode === "p1") return Number(t.priority) === 4;
+        if (filterMode === "overdue") return !!(t.due && t.due.slice(0, 10) < today);
+        if (filterMode === "settled") return (t.hint || "").includes("已了结");
+        return true;
+      }
+      function render() {
+        const root = $("#main");
+        root.replaceChildren();
+        const today = localDay(new Date());
+        const baseList = tab === "weak" ? weak : tasks.filter((t) =>
+          tab === "pending" ? ["pending", "error"].includes(t.status) && !t.digest_reason
+            : tab === "digest" ? t.status === "pending" && !!t.digest_reason
+              : tab === "expired" ? isExpiredArchive(t)
+                : tab === "ignored" ? t.status === "ignored" && !isExpiredArchive(t)
+                  : t.status === tab);
+        lastVisible = baseList.filter((t) => matchesFilter(t, tab === "weak", today));
+        renderBatchBar(baseList, today);
+        if (tab === "digest") {
+          root.append(el("p", "摘要折叠了超过 3 天未处理、已了结超 2 天或反馈降级的候选，原记录均完整保留，可随时恢复或直接添加。", "digest-note"));
+        }
+        if (!lastVisible.length) {
+          const e = el("section", undefined, "empty");
+          e.append(el("div", "✓", "mark"),
+            el("h2", tab === "pending" && !searchQuery && filterMode === "all" ? "待审核清单已清空" : "没有匹配的事项"),
+            el("p", tab === "pending" ? "新消息分析后会自动出现。" : "切换标签或清除筛选条件查看其他记录。"));
+          root.append(e);
+          return;
+        }
+        if (!lastVisible.some((t) => (t.id || t.key) === focusId)) focusId = lastVisible[0].id || lastVisible[0].key;
+        if (tab === "digest") {
+          const groups = new Map();
+          lastVisible.forEach((t) => {
+            const r = JSON.parse(t.record);
+            const key = r.chat || r.title || "未知会话";
+            if (!groups.has(key)) groups.set(key, { record: r, items: [] });
+            groups.get(key).items.push(t);
+          });
+          groups.forEach(({ record, items }, key) => {
+            const group = el("details", undefined, "digest-group");
+            group.dataset.chat = key;
+            group.open = openDigestChats.has(key);
+            group.append(el("summary", source(record) + " · " + items.length + " 条"));
+            items.forEach((t) => group.append(card(t, false, today)));
+            group.addEventListener("toggle", () => { if (group.open) openDigestChats.add(key); else openDigestChats.delete(key); });
+            root.append(group);
+          });
+        } else {
+          lastVisible.forEach((t) => root.append(card(t, tab === "weak", today)));
+        }
+      }
+      function renderBatchBar(baseList, today) {
+        const bar = $("#batch-bar");
+        if (tab !== "pending" && tab !== "digest") { bar.hidden = true; bar.replaceChildren(); return; }
+        const settledIds = baseList.filter((t) => (t.hint || "").includes("已了结")).map((t) => t.id);
+        const overdueIds = baseList.filter((t) => t.due && t.due.slice(0, 10) < today).map((t) => t.id);
+        if (!settledIds.length && !overdueIds.length) { bar.hidden = true; bar.replaceChildren(); return; }
+        bar.replaceChildren();
+        if (settledIds.length) {
+          const b = el("button", "一键忽略已了结（" + settledIds.length + "）");
+          b.onclick = () => batchIgnore(settledIds, "已了结");
+          bar.append(b);
+        }
+        if (overdueIds.length) {
+          const b = el("button", "一键忽略已过期（" + overdueIds.length + "）");
+          b.onclick = () => batchIgnore(overdueIds, "已过期");
+          bar.append(b);
+        }
+        bar.hidden = false;
+      }
+      async function batchIgnore(ids, label) {
+        const target = ids.slice(0, 200);
+        if (!confirm("确认将这 " + target.length + " 条“" + label + "”事项标为「已忽略（已经处理）」？之后仍可在已忽略中恢复。")) return;
+        try {
+          const res = await request("/api/batch_ignore", { ids: target, ignore_reason: "done" });
+          target.forEach((id) => delete drafts[id]);
+          save();
+          toast("已批量忽略 " + (res.changed ?? target.length) + " 条" + label + "事项");
+          await load();
+        } catch (e) { toast(e.message); }
+      }
+      function evidence(a, r) {
+        let desc = r.task_desc || "", raw = r.body || "（通知未包含正文）", before = "", follow = "", reason = "";
+        const originals = [];
+        let mode = "";
+        for (const line of desc.split("\n")) {
+          if (line.startsWith("原话：") || line.startsWith("通知内容：")) {
+            mode = "raw"; const t = line.split("：").slice(1).join("：").trim(); if (t) originals.push(t);
+          } else if (line.startsWith("之前的消息：") || line.startsWith("@ 之前的群聊：")) mode = "before";
+          else if (line.startsWith("AI 判断：") || line.startsWith("命中：") || line.startsWith("判断依据：")) {
+            mode = "reason"; reason = line.split("：").slice(1).join("：");
+          } else if (line.startsWith("后续消息：")) mode = "follow";
+          else if (line.startsWith("截止：")) mode = "";
+          else if (mode === "raw" && line.trim()) originals.push(line.trim());
+          else if (mode === "before" && line.trim()) before += (before ? "\n" : "") + line.trim();
+          else if (mode === "follow" && line.trim()) follow += (follow ? "\n" : "") + line.trim();
+        }
+        if (originals.length) raw = originals.join("\n");
+        const e = el("div", undefined, "evidence");
+        e.append(el("b", "消息原文"), el("div", raw));
+        a.append(e);
+        if (before) { const c = el("div", undefined, "context"); c.append(el("b", "上下文 · 仅供参考"), el("div", before)); a.append(c); }
+        if (follow) { const c = el("div", undefined, "context"); c.append(el("b", "后续消息 · 已并入"), el("div", follow)); a.append(c); }
+        if (reason || r.hit) a.append(el("div", "判断依据：" + (reason || r.hit), "reason"));
+      }
+      function card(t, isWeak, today) {
+        const r = isWeak ? t : JSON.parse(t.record);
+        const id = t.id || t.key;
+        const canEdit = !isWeak && ["pending", "error"].includes(t.status);
+        const d = canEdit ? draft(t) : t;
+        const isOverdue = !isWeak && t.due && t.due.slice(0, 10) < today;
+        const isSettled = !isWeak && (t.hint || "").includes("已了结");
+        const cls = ["card", id === focusId ? "focused" : "", isWeak ? "weak" : "",
+          !isWeak && Number(d.priority) === 4 ? "p1" : isOverdue ? "overdue" : isSettled ? "settled" : ""].filter(Boolean).join(" ");
+        const a = el("article", undefined, cls);
+        a.dataset.id = id;
+        a.addEventListener("pointerdown", () => {
+          focusId = id;
+          document.querySelectorAll(".card").forEach((c) => c.classList.toggle("focused", c === a));
+        });
+        const meta = el("div", undefined, "meta");
+        meta.append(el("span", source(r), "source"), el("span", (r.time || t.created || "").slice(5, 16).replace("T", " ")));
+        if (!isWeak) {
+          meta.append(el("span", "P" + (5 - Number(d.priority)), "pill" + (Number(d.priority) === 4 ? " p4" : "")));
+          meta.append(el("span", deadline(d.due), "pill" + (isOverdue ? " warn" : "")));
+          if (isOverdue) meta.append(el("span", "已过期", "pill warn"));
+          if (isSettled) meta.append(el("span", "已了结", "pill"));
+          if (r.auto_reviewed) meta.append(el("span", "自动审核", "pill ok"));
+          meta.append(el("span", { pending: "待审核", error: "发送失败", approved: "正在发送", sent: "已添加", ignored: "已忽略" }[t.status], "status"));
+        }
+        a.append(meta);
+        const title = el("div", isWeak ? r.body || "无正文" : d.title, "title");
+        if (canEdit) {
+          title.contentEditable = "true";
+          title.setAttribute("role", "textbox");
+          title.setAttribute("aria-label", "任务标题");
+          title.addEventListener("input", () => { d.title = title.textContent; save(); });
+          title.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); });
+        }
+        a.append(title);
+        if (!isWeak && t.digest_reason) a.append(el("p", "摘要原因：" + t.digest_reason, "digest-explanation"));
+        if (!isWeak && t.status === "ignored") a.append(el("p", "忽略原因：" + (IGNORE_REASONS[t.ignore_reason] || "未记录"), "ignore-feedback"));
+        evidence(a, r);
+        if (!isWeak && t.hint) a.append(el("p", "⚠️ " + t.hint, "error"));
+        if (!isWeak && t.followup) { const c = el("div", undefined, "context"); c.append(el("b", "添加后新消息"), el("div", t.followup)); a.append(c); }
+        if (t.error) a.append(el("p", t.error, "error"));
+        if (canEdit) {
+          const fields = el("div", undefined, "fields"), dateWrap = el("div"), dateGroup = el("div", undefined, "date-group");
+          const date = el("input"), clock = el("input");
+          date.type = "date"; date.value = (d.due || "").slice(0, 10);
+          clock.type = "time"; clock.className = "time-input"; clock.value = d.due && d.due.includes("T") ? d.due.slice(11, 16) : "";
+          function capture() { d.due = date.value + (date.value && clock.value ? "T" + clock.value : ""); save(); }
+          date.oninput = capture; clock.oninput = capture;
+          dateGroup.append(date, clock); dateWrap.append(dateGroup);
+          const quick = el("div", undefined, "quick");
+          [["今天", 0], ["明天", 1], ["周五", "fri"], ["不设", null]].forEach(([name, off]) => {
+            const b = el("button", name);
+            b.onclick = () => {
+              if (off === null) { date.value = ""; clock.value = ""; }
+              else { const loc = new Date(); loc.setDate(loc.getDate() + (off === "fri" ? (5 - loc.getDay() + 7) % 7 : off)); date.value = localDay(loc); }
+              capture();
+            };
+            quick.append(b);
+          });
+          dateWrap.append(quick);
+          fields.append(field("截止时间", dateWrap));
+          const priority = el("select");
+          [[4, "P1 紧急"], [3, "P2 高"], [2, "P3 中"], [1, "P4 普通"]].forEach(([v, n]) => { const o = el("option", n); o.value = v; priority.append(o); });
+          priority.value = d.priority;
+          priority.onchange = () => { d.priority = +priority.value; save(); };
+          fields.append(field("优先级", priority));
+          const project = el("select");
+          const auto = el("option", "按默认规则"); auto.value = ""; project.append(auto);
+          projects.forEach((p) => { const o = el("option", p.name); o.value = p.id; project.append(o); });
+          project.value = d.project_id || "";
+          project.onchange = () => { d.project_id = project.value; save(); };
+          fields.append(field("Todoist 项目", project));
+          a.append(fields);
+        }
+        const actions = el("div", undefined, "actions");
+        function button(label, fn, primary) {
+          const b = el("button", label, primary ? "primary" : "ghost");
+          b.disabled = busy.has(id); b.onclick = fn; actions.append(b);
+        }
+        if (canEdit) {
+          button(t.status === "error" ? "重试添加到 Todoist" : "添加到 Todoist", () => decide(t, "approve"), true);
+          if (t.digest_reason) button("恢复到待审核", () => decide(t, "restore"));
+          if (openIgnoreFor === id) {
+            const pop = el("div", undefined, "ignore-pop");
+            Object.entries(IGNORE_REASONS).forEach(([code, label]) => {
+              const b = el("button", label);
+              b.onclick = () => decide(t, "ignore", code);
+              pop.append(b);
+            });
+            const cancel = el("button", "取消");
+            cancel.onclick = () => { openIgnoreFor = null; render(); };
+            pop.append(cancel);
+            actions.append(pop);
+          } else {
+            button("忽略 ▾", () => { openIgnoreFor = id; render(); });
+          }
+        } else if (isWeak) {
+          button("转为待办", () => promote(t), true);
+        } else if (t.status === "ignored") {
+          button("恢复到待审核", () => decide(t, "unignore"));
+        } else if (t.status === "sent" && t.task_id) {
+          const link = el("a", "在 Todoist 中查看 ↗");
+          link.href = "https://app.todoist.com/app/task/" + encodeURIComponent(t.task_id);
+          link.target = "_blank"; link.rel = "noopener"; actions.append(link);
+        } else if (t.status === "approved") {
+          actions.append(el("span", "已确认，正在发送到 Todoist…", "notice"));
+        }
+        if (actions.childNodes.length) a.append(actions);
+        const body = el("div", undefined, "card-body");
+        const taskPane = el("div", undefined, "task-pane");
+        const sourcePane = el("aside", undefined, "source-pane");
+        for (const child of [...a.children]) {
+          if (child === meta) continue;
+          if (child.matches(".evidence, .context, .reason")) sourcePane.append(child);
+          else taskPane.append(child);
+        }
+        body.append(taskPane, sourcePane);
+        a.append(body);
+        return a;
+      }
+      async function decide(t, action, explicitReason) {
+        if (busy.has(t.id)) return;
+        let ignoreReason = explicitReason || draft(t).ignore_reason;
+        if (action === "ignore" && !Object.hasOwn(IGNORE_REASONS, ignoreReason)) {
+          openIgnoreFor = t.id; render(); return;
+        }
+        busy.add(t.id);
+        const d = action === "approve" ? draft(t) : {};
+        try {
+          await request("/api/decide", {
+            id: t.id, action, ignore_reason: ignoreReason,
+            title: d.title, due: d.due || null, priority: +d.priority, project_id: d.project_id || null,
+          });
+          if (action === "restore") { if (drafts[t.id]) delete drafts[t.id].ignore_reason; }
+          else delete drafts[t.id];
+          openIgnoreFor = null;
+          save();
+          if (action === "ignore") toast("已忽略（" + IGNORE_REASONS[ignoreReason] + "）", () => decide(t, "unignore"), "撤销");
+          else toast(action === "unignore" || action === "restore" ? "已恢复到待审核" : "已确认，正在发送到 Todoist");
+          document.activeElement?.blur();
+          busy.delete(t.id);
+          await load();
+          setTimeout(load, 1500);
+        } catch (e) { busy.delete(t.id); toast(e.message); render(); }
+      }
+      async function promote(t) {
+        if (busy.has(t.key)) return;
+        busy.add(t.key);
+        try {
+          const result = await request("/api/promote", { key: t.key });
+          tab = "pending"; focusId = result.id; busy.delete(t.key);
+          await load();
+          toast("已转到待审核");
+        } catch (e) { busy.delete(t.key); toast(e.message); }
+      }
+
+      $("#refresh").onclick = load;
+      $("#ai-audit-btn").onclick = async () => {
+        if (!confirm("让 AI 结合 Todoist 立即审核当前积压：自动通过明确待办、忽略过期/已了结/重复项，只保留少数需要人工确认的事项？")) return;
+        try {
+          $("#ai-audit-btn").disabled = true;
+          $("#ai-audit-btn").textContent = "AI 审核中…";
+          auditRunning = true;
+          await request("/api/ai_audit", {});
+          toast("已启动 AI 自动审核，完成后会自动刷新列表");
+          setTimeout(load, 2500);
+        } catch (e) {
+          auditRunning = false;
+          $("#ai-audit-btn").disabled = false;
+          $("#ai-audit-btn").textContent = "✨ AI 自动审核";
+          toast(e.message);
+        }
+      };
+      $("#toggle-settings").onclick = () => {
+        const d = $("#settings-drawer"); d.hidden = !d.hidden;
+        $("#toggle-settings").classList.toggle("active-toggle", !d.hidden);
+      };
+      $("#toggle-feedback").onclick = () => {
+        const d = $("#feedback"); d.hidden = !d.hidden;
+        $("#toggle-feedback").classList.toggle("active-toggle", !d.hidden);
+      };
+      $("#set-dedup").onchange = (e) => saveSetting({ auto_ignore_duplicates: e.target.checked });
+      $("#set-expire").onchange = (e) => saveSetting({ auto_ignore_expired_days: e.target.checked ? 1 : 0 });
+      $("#set-auto-approve").onchange = (e) => saveSetting({ auto_approve_high_confidence: e.target.checked });
+      $("#search-input").oninput = (e) => { searchQuery = e.target.value.trim().toLowerCase(); render(); };
+      document.querySelectorAll("[data-filter]").forEach((b) => {
+        b.onclick = () => {
+          filterMode = b.dataset.filter;
+          document.querySelectorAll("[data-filter]").forEach((x) => x.classList.toggle("active", x === b));
+          render();
+        };
+      });
+      document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => switchTab(b.dataset.tab)));
+      $("#notify").onclick = async () => {
+        if (!("Notification" in window)) return toast("当前浏览器不支持通知");
+        const p = await Notification.requestPermission();
+        toast(p === "granted" ? "已开启桌面通知" : "未开启，请在浏览器设置中允许通知");
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input,select,textarea,[contenteditable=true],button,a,summary")) return;
+        if (tab !== "pending") return;
+        const index = lastVisible.findIndex((t) => t.id === focusId), t = lastVisible[index];
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const next = lastVisible[Math.max(0, Math.min(lastVisible.length - 1, index + (e.key === "ArrowDown" ? 1 : -1)))];
+          if (next) {
+            focusId = next.id; render();
+            [...document.querySelectorAll(".card")].find((c) => c.dataset.id === focusId)?.scrollIntoView({ block: "nearest" });
+          }
+        } else if (t && e.key === "Enter") { e.preventDefault(); decide(t, "approve"); }
+        else if (t && e.key.toLowerCase() === "x") { e.preventDefault(); openIgnoreFor = t.id; render(); }
+        else if (t && e.key.toLowerCase() === "e") {
+          e.preventDefault();
+          [...document.querySelectorAll(".card")].find((c) => c.dataset.id === focusId)?.querySelector("[contenteditable=true]")?.focus();
+        }
+      });
+      load();
+      loadProjects();
+      setInterval(load, 10000);
+    </script>
+  </body>
+</html>

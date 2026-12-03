@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.sqlite3
+*.log
+*.jsonl
+*.lock
+.DS_Store
+ai_key
+todoist_token
+db_keys.json
+source.json
+weixin.json
+keywords.txt
